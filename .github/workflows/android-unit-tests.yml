@@ -1,0 +1,92 @@
+name: Android unit tests
+
+# Mission 04 pipeline: frontend regression suite + Kotlin JVM unit tests.
+# The Tauri Android Gradle glue under android/src-tauri/gen/android is
+# committed genuine generated output (see Mission 04 report), so this
+# workflow never needs to package an APK/AAB and never builds one.
+# The universal flavor is used explicitly: every ABI flavor compiles
+# and runs the same unit-test sources, and :app:testDebugUnitTest is
+# ambiguous in this project.
+
+on:
+  push:
+    branches: [mission-04-android-test-pipeline]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-unit-tests:
+    name: Kotlin + frontend unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK (platform 37.0, build-tools 37.0.0)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;37.0.0"
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Frontend tests (293 expected)
+        run: npm --prefix frontend test
+
+      - name: Verify committed Tauri glue is present
+        run: |
+          GEN=android/src-tauri/gen/android
+          for f in \
+            "$GEN/tauri.settings.gradle" \
+            "$GEN/app/tauri.build.gradle.kts" \
+            "$GEN/app/tauri.properties" \
+            "$GEN/.tauri/tauri-api/build.gradle.kts" \
+            "$GEN/app/src/main/java/com/ultron/phone/generated/TauriActivity.kt"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing genuine generated file: $f"
+              exit 1
+            fi
+          done
+          echo "Committed Tauri glue verified."
+
+      - name: Kotlin unit tests (universal flavor, 15 expected)
+        working-directory: android/src-tauri/gen/android
+        run: sh gradlew :app:testUniversalDebugUnitTest
+
+      - name: Assert no APK or AAB was generated
+        run: |
+          found=$(find android/src-tauri/gen/android -name '*.apk' -o -name '*.aab')
+          if [ -n "$found" ]; then
+            echo "::error::Packaged artifacts must not be produced by this pipeline:"
+            echo "$found"
+            exit 1
+          fi
+          echo "No APK/AAB artifacts present."
+
+      - name: Upload Kotlin test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kotlin-test-reports
+          path: |
+            android/src-tauri/gen/android/app/build/reports/tests/
+            android/src-tauri/gen/android/app/build/test-results/
+          if-no-files-found: warn
