@@ -9,7 +9,9 @@ The Ultron HUD on your phone. It runs in two modes and switches by itself:
   phone itself, and speaks with Android's voice. If one fails, the next one answers. Chats
   are kept on the phone and added to the PC's history the next time it links.
 
-Tested on an Android 14 emulator so far, not yet on a real phone. Download the APK from
+So far it has been run on an emulator only; it has not yet been tested on a real phone,
+and no physical-device (including Galaxy A14) test is recorded for the `android-v1.0.4-test`
+build. Download the APK from
 [Releases](https://github.com/codeWithNitish01/OpenUltron/releases), or see Build.
 
 ## Set up without a PC
@@ -47,6 +49,10 @@ Tap the core to talk. **Unpair all phones** on the PC locks every phone out at o
 - Unpairing stops the phone reaching the PC, but keys already copied stay on it: tap
   **Forget this PC and its AI keys** there, or make new keys if the phone is lost.
 - Keys are encrypted with the Android Keystore, stay out of Android backups, and go only to their own AI service.
+- Chat keys are sent only over HTTPS to a short reviewed list of AI hosts
+  (`CloudHosts`, ending in `/chat/completions`), with redirects off. The app's
+  FileProvider can share only files in its private cache `shared_images/` folder;
+  it exposes nothing from shared/external storage.
 - Paid keys on the PC are not copied until you switch a paid AI on.
 - The app has no remote-control server of its own.
 
@@ -85,7 +91,14 @@ It builds on [OpenPhoneUse](https://github.com/joungminsung/OpenPhoneUse) (MIT):
 
 ## Build
 
-Needs JDK 17, the Android SDK (platform 35, NDK 27) and Rust's Android targets.
+Actual configuration at tag `android-v1.0.4-test` (see the Gradle files):
+
+- JDK 17; Node >= 22.22 with npm >= 11.19 and < 12 (the `engines` in `../frontend/package.json`)
+- Android SDK platform 37: `compileSdk 37`, `targetSdk 37`, `minSdk 24`
+  (no NDK version is pinned in the Gradle configuration)
+- Android Gradle Plugin 9.3.1, Kotlin Gradle plugin 2.4.21, Gradle wrapper 9.6.1
+- LiteRT-LM `com.google.ai.edge.litertlm:litertlm-android:0.21.0` for on-phone Gemma
+- Rust's Android targets
 
 ```
 cd frontend && npm run build:tauri

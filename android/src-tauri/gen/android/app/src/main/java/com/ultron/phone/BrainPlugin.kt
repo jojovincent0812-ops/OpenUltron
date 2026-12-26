@@ -74,7 +74,7 @@ class VaultArgs {
 /**
  * Ultron's brain on the phone, without the PC.
  * cloud: a chat request to an AI service that refuses calls from web pages (no CORS),
- *   only the ones listed in CLOUDS. Answers line by line.
+ *   only to the reviewed hosts in CloudHosts. Answers line by line.
  * gemma: Google's Gemma, running on this phone (LiteRT-LM). Nothing leaves the phone.
  * gemmawarm: loads it before you ask, so the first answer comes sooner.
  * gemmaget / gemmastatus / gemmadelete: its one-time download, by Android's own
@@ -94,8 +94,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun cloud(invoke: Invoke) {
         val args = invoke.parseArgs(CloudArgs::class.java)
-        val uri = Uri.parse(args.url)
-        if (uri.scheme != "https" || uri.authority !in CLOUDS || uri.path?.endsWith("/chat/completions") != true)
+        if (!CloudHosts.isAllowedChatUrl(args.url))
             return invoke.reject("Not an AI service Ultron knows")
         work.execute {
             var c: HttpURLConnection? = null
@@ -406,7 +405,6 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private companion object {
-        val CLOUDS = setOf("integrate.api.nvidia.com", "api.anthropic.com", "api.z.ai")
         val PAGES = mapOf(
             "openrouter" to "https://openrouter.ai/settings/keys",
             "nvidia" to "https://build.nvidia.com/settings/api-keys",

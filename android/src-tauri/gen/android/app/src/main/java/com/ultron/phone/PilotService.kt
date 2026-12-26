@@ -320,6 +320,7 @@ class PilotService : AccessibilityService() {
     private fun ask(routes: List<PilotRoute>, user: String): String {
         PilotRules.twice(routes, { SystemClock.sleep(2_000) }) { r ->
             check()
+            if (!CloudHosts.isAllowedChatUrl(r.url)) return@twice null // same reviewed policy as the chat path
             var c: HttpURLConnection? = null
             try {
                 c = URL(r.url).openConnection() as HttpURLConnection
